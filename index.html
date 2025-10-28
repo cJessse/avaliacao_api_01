@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Baralho de Cartas</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f5f5f5; }
+    .container { max-width: 600px; background: #fff; margin: 40px auto; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px #0001; }
+    button { margin: 4px 2px; }
+    #cards { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    #cards img { height: 90px; }
+    #single-card { margin-top: 24px; text-align: center;}
+    #single-card img { height:120px; }
+    .all-cards-btns { max-height:220px; overflow-y:auto; margin-bottom:10px;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2> Baralho de Cartas </h2>
+
+    <button onclick="createDeck()">Criar novo baralho</button>
+    <button onclick="shuffleDeck()">Embaralhar baralho</button>
+    <button onclick="drawCards(5)">Comprar 5 cartas</button>
+    <div style="margin:10px 0;">
+      <strong>Baralho da vez:</strong> <span id="deck-id">Nenhum</span><br>
+      <strong>Cartas Restantes:</strong> <span id="remaining">-</span>
+    </div>
+    <div id="cards"></div>
+
+    <hr>
+    <h3>Ver todas as cartas possíveis</h3>
+    <div class="all-cards-btns" id="all-cards"></div>
+    <div id="single-card"></div>
+  </div>
+
+  <script>
+    let currentDeckId = null;
+    const suits = [
+      { code: "S", name: "Espadas", symbol: "♠" },
+      { code: "D", name: "Ouros", symbol: "♦" },
+      { code: "H", name: "Copas", symbol: "♥" },
+      { code: "C", name: "Paus",   symbol: "♣" }
+    ];
+    const values = [
+      { code: "A", name: "Ás" },
+      { code: "2", name: "2" },
+      { code: "3", name: "3" },
+      { code: "4", name: "4" },
+      { code: "5", name: "5" },
+      { code: "6", name: "6" },
+      { code: "7", name: "7" },
+      { code: "8", name: "8" },
+      { code: "9", name: "9" },
+      { code: "10", name: "10" },
+      { code: "J", name: "Valete" },
+      { code: "Q", name: "Dama" },
+      { code: "K", name: "Rei" }
+    ];
+
+    function createDeck() {
+      fetch('https://deckofcardsapi.com/api/deck/new/shuffle/')
+        .then(response => response.json())
+        .then(data => {
+          currentDeckId = data.deck_id;
+          document.getElementById('deck-id').textContent = currentDeckId;
+          document.getElementById('remaining').textContent = data.remaining;
+          document.getElementById('cards').innerHTML = "";
+        });
+    }
+
+    function shuffleDeck() {
+      if (!currentDeckId) {
+        alert('Crie um baralho antes de embaralhar!');
+        return;
+      }
+      fetch(`https://deckofcardsapi.com/api/deck/${currentDeckId}/shuffle/`)
+        .then(response => response.json())
+        .then(data => {
+          document.getElementById('remaining').textContent = data.remaining;
+          document.getElementById('cards').innerHTML = "";
+        });
+    }
+
+    function drawCards(count) {
+      if (!currentDeckId) {
+        alert('Crie um baralho antes de comprar cartas!');
+        return;
+      }
+      fetch(`https://deckofcardsapi.com/api/deck/${currentDeckId}/draw/?count=${count}`)
+        .then(response => response.json())
+        .then(data => {
+          document.getElementById('remaining').textContent = data.remaining;
+          let cardsHtml = data.cards.map(card => 
+            `<div>
+              <img src="${card.image}" alt="${card.code}" title="${card.value} de ${card.suit}">
+              <div>${card.value} de ${card.suit}</div>
+            </div>`
+          ).join('');
+          document.getElementById('cards').innerHTML = cardsHtml;
+        });
+    }
+
+    // Gera lista de todos os botões de cartas possíveis
+    function listAllCards() {
+      const container = document.getElementById('all-cards');
+      let html = "";
+      for (let suit of suits) {
+        for (let value of values) {
+          const code = value.code + suit.code;
+          const btnText = `${value.name} de ${suit.name} ${suit.symbol}`;
+          html += `<button onclick="showSingleCard('${code}')" title="${btnText}" style="min-width:88px">${btnText}</button>`;
+        }
+      }
+      container.innerHTML = html;
+    }
+
+    // Mostra imagem da carta escolhida pelo código
+    function showSingleCard(code) {
+      // Mostra a carta usando o endpoint da API, ex: https://deckofcardsapi.com/static/img/AS.png
+      let imgUrl = `https://deckofcardsapi.com/static/img/${code}.png`;
+      let cardInfo = getCardNameByCode(code);
+      document.getElementById('single-card').innerHTML =
+        `<h4>${cardInfo}</h4><img src="${imgUrl}" alt="${cardInfo}">`;
+    }
+
+    // Utilitário para converter de code para nome legível
+    function getCardNameByCode(code) {
+      const valueObj = values.find(v => code.startsWith(v.code));
+      const suitObj  = suits.find(s => code.endsWith(s.code));
+      if (valueObj && suitObj) {
+        return `${valueObj.name} de ${suitObj.name} ${suitObj.symbol}`;
+      }
+      return code;
+    }
+
+    // Inicializa
+    listAllCards();
+  </script>
+</body>
+</html>
